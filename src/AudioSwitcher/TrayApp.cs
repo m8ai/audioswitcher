@@ -70,10 +70,17 @@ public sealed class TrayApp : ApplicationContext
         UpdateTooltip();
     }
 
+    private static readonly Dictionary<int, Icon> Icons = new();
+
+    /// <summary>The app icon at the given size, loaded once and shared.</summary>
     public static Icon LoadAppIcon(int size)
     {
+        if (Icons.TryGetValue(size, out var icon))
+            return icon;
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("AudioSwitcher.app.ico");
-        return stream is null ? SystemIcons.Application : new Icon(stream, size, size);
+        icon = stream is null ? SystemIcons.Application : new Icon(stream, size, size);
+        Icons[size] = icon;
+        return icon;
     }
 
     private void OnTrayClick(object? sender, MouseEventArgs e)
@@ -171,20 +178,9 @@ public sealed class TrayApp : ApplicationContext
 
     private void Cycle(DeviceKind kind)
     {
-        var all = _audio.GetDevices(kind);
-        var candidates = all.Where(d => !_settings.ExcludedFromCycle.Contains(d.Id) || d.IsDefault).ToList();
-        if (candidates.Count == 0)
-            return;
-        var current = candidates.FindIndex(d => d.IsDefault);
-        // Step over excluded devices: the current default may be one of them.
-        for (var step = 1; step <= candidates.Count; step++)
-        {
-            var next = candidates[(current + step + candidates.Count) % candidates.Count];
-            if (next.IsDefault || _settings.ExcludedFromCycle.Contains(next.Id))
-                continue;
+        var next = DeviceCycle.Next(_audio.GetDevices(kind), _settings.ExcludedFromCycle);
+        if (next is not null)
             Switch(next.Id, kind);
-            return;
-        }
     }
 
     private void SwitchToSpecific(string deviceId)
@@ -243,7 +239,14 @@ public sealed class TrayApp : ApplicationContext
             if (_settingsForm.ShowDialog() == DialogResult.OK)
             {
                 _settings = _settingsForm.Result;
-                _settings.Save();
+                try
+                {
+                    _settings.Save();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"{Strings.SaveFailed}\n\n{ex.Message}", "AudioSwitcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
                 if (_settingsForm.AutostartChecked != SafeAutostartEnabled())
                     SetAutostart(_settingsForm.AutostartChecked);
             }

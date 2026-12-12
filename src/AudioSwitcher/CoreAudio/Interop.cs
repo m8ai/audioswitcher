@@ -38,9 +38,6 @@ internal struct PropertyKey
 
     public static readonly PropertyKey DeviceFriendlyName =
         new(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 14);
-
-    public static readonly PropertyKey DeviceDescription =
-        new(new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), 2);
 }
 
 [StructLayout(LayoutKind.Sequential)]

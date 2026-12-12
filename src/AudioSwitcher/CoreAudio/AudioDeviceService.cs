@@ -8,7 +8,34 @@ public enum DeviceKind
     Input,
 }
 
-public sealed record AudioDevice(string Id, string Name, string Description, DeviceKind Kind, bool IsDefault, bool IsDefaultCommunications);
+public sealed record AudioDevice(string Id, string Name, DeviceKind Kind, bool IsDefault);
+
+public static class DeviceCycle
+{
+    /// <summary>
+    /// The device after the current default, in list order, skipping excluded devices.
+    /// Null if there is nothing to switch to. The current default may itself be excluded.
+    /// </summary>
+    public static AudioDevice? Next(IReadOnlyList<AudioDevice> devices, ICollection<string> excluded)
+    {
+        var start = -1;
+        for (var i = 0; i < devices.Count; i++)
+        {
+            if (devices[i].IsDefault)
+            {
+                start = i;
+                break;
+            }
+        }
+        for (var step = 1; step <= devices.Count; step++)
+        {
+            var candidate = devices[(start + step) % devices.Count];
+            if (!candidate.IsDefault && !excluded.Contains(candidate.Id))
+                return candidate;
+        }
+        return null;
+    }
+}
 
 /// <summary>
 /// Lists audio endpoints, changes the default endpoint and reports changes made
@@ -64,7 +91,6 @@ public sealed class AudioDeviceService : IDisposable
     {
         var flow = ToFlow(kind);
         var defaultId = GetDefaultId(flow, ERole.Multimedia);
-        var defaultCommId = GetDefaultId(flow, ERole.Communications);
 
         var result = new List<AudioDevice>();
         Check(_enumerator.EnumAudioEndpoints(flow, DeviceState.Active, out var collection));
@@ -79,8 +105,7 @@ public sealed class AudioDeviceService : IDisposable
                 {
                     if (device.GetId(out var id) != 0)
                         continue;
-                    var (name, description) = ReadNames(device);
-                    result.Add(new AudioDevice(id, name, description, kind, id == defaultId, id == defaultCommId));
+                    result.Add(new AudioDevice(id, ReadName(device), kind, id == defaultId));
                 }
                 finally
                 {
@@ -132,16 +157,14 @@ public sealed class AudioDeviceService : IDisposable
         }
     }
 
-    private static (string Name, string Description) ReadNames(IMMDevice device)
+    private static string ReadName(IMMDevice device)
     {
         const int STGM_READ = 0;
         if (device.OpenPropertyStore(STGM_READ, out var store) != 0)
-            return ("Unknown device", "");
+            return "Unknown device";
         try
         {
-            var name = ReadString(store, PropertyKey.DeviceFriendlyName) ?? "Unknown device";
-            var description = ReadString(store, PropertyKey.DeviceDescription) ?? "";
-            return (name, description);
+            return ReadString(store, PropertyKey.DeviceFriendlyName) ?? "Unknown device";
         }
         finally
         {

@@ -25,6 +25,9 @@ internal static class Program
             return 0;
 
         ApplicationConfiguration.Initialize();
+        // An unexpected error should not end the tray app with the raw .NET crash dialog.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ReportError(e.Exception);
         using var audio = new AudioDeviceService();
         Application.Run(new TrayApp(audio));
         return 0;
@@ -68,11 +71,9 @@ internal static class Program
                     return 0;
 
                 case "--next" or "-n":
-                    var devices = audio.GetDevices(kind)
-                        .Where(d => d.IsDefault || !settings.ExcludedFromCycle.Contains(d.Id)).ToList();
-                    if (devices.Count < 2)
+                    var next = DeviceCycle.Next(audio.GetDevices(kind), settings.ExcludedFromCycle);
+                    if (next is null)
                         return 0;
-                    var next = devices[(devices.FindIndex(d => d.IsDefault) + 1) % devices.Count];
                     audio.SetDefault(next.Id, settings.AlsoSetCommunicationsDevice);
                     Console.WriteLine($"Default {kind.ToString().ToLowerInvariant()}: {next.Name}");
                     return 0;
@@ -87,6 +88,20 @@ internal static class Program
             Console.Error.WriteLine(ex.Message);
             return 3;
         }
+    }
+
+    private static void ReportError(Exception ex)
+    {
+        try
+        {
+            Directory.CreateDirectory(Settings.Folder);
+            File.AppendAllText(Path.Combine(Settings.Folder, "error.log"), $"{DateTime.Now:u}  {ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch (Exception)
+        {
+            // Logging is best effort.
+        }
+        MessageBox.Show($"{Strings.UnexpectedError}\n\n{ex.Message}", "AudioSwitcher", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     [DllImport("kernel32.dll")]

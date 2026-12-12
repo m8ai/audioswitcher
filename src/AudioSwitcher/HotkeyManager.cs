@@ -33,6 +33,7 @@ public sealed class HotkeyManager : NativeWindow, IDisposable
         foreach (var id in _actions.Keys)
             UnregisterHotKey(Handle, id);
         _actions.Clear();
+        _nextId = 1;
     }
 
     protected override void WndProc(ref Message m)

@@ -47,5 +47,8 @@ internal static class Strings
     public static string PressKeys => T("Press keys…", "Tasten drücken…");
     public static string None => T("(none)", "(keiner)");
     public static string DuplicateHotkey => T("This hotkey is used more than once:", "Dieser Hotkey ist mehrfach vergeben:");
+    public static string SaveFailed => T("The settings could not be saved.", "Die Einstellungen konnten nicht gespeichert werden.");
+    public static string UnexpectedError => T("Something went wrong. Details are in %APPDATA%\\AudioSwitcher\\error.log.",
+        "Etwas ist schiefgelaufen. Details stehen in %APPDATA%\\AudioSwitcher\\error.log.");
     public static string InvalidHotkey => T("A hotkey needs Ctrl, Alt, Shift or Win.", "Ein Hotkey braucht Strg, Alt, Umschalt oder Win.");
 }
