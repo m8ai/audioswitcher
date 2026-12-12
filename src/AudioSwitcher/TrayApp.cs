@@ -16,6 +16,11 @@ public sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _refreshTimer = new() { Interval = 300 };
     private Settings _settings;
     private SettingsForm? _settingsForm;
+    private Font? _boldFont;
+    private string _tooltip = "";
+
+    private static readonly MethodInfo? ShowContextMenuMethod =
+        typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic);
 
     public TrayApp(AudioDeviceService audio)
     {
@@ -50,8 +55,15 @@ public sealed class TrayApp : ApplicationContext
         };
         _audio.DevicesChanged += (_, _) =>
         {
-            if (_uiThread.IsHandleCreated)
-                _uiThread.BeginInvoke(new Action(() => { _refreshTimer.Stop(); _refreshTimer.Start(); }));
+            try
+            {
+                if (_uiThread.IsHandleCreated)
+                    _uiThread.BeginInvoke(new Action(() => { _refreshTimer.Stop(); _refreshTimer.Start(); }));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+            {
+                // The app is shutting down; an exception here would end the process on a COM thread.
+            }
         };
 
         RegisterHotkeys(showErrors: true);
@@ -70,12 +82,14 @@ public sealed class TrayApp : ApplicationContext
             return;
         // NotifyIcon only opens the menu on right click; reuse its private helper
         // so the menu is positioned and focused exactly like the right-click one.
-        typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?.Invoke(_tray, null);
+        ShowContextMenuMethod?.Invoke(_tray, null);
     }
 
     private void BuildMenu()
     {
+        // Clear() alone keeps the old items (and their handlers) alive until the next GC.
+        for (var i = _menu.Items.Count - 1; i >= 0; i--)
+            _menu.Items[i].Dispose();
         _menu.Items.Clear();
         AddDeviceSection(DeviceKind.Output, Strings.Output);
         _menu.Items.Add(new ToolStripSeparator());
@@ -95,7 +109,7 @@ public sealed class TrayApp : ApplicationContext
     {
         var header = new ToolStripLabel(title)
         {
-            Font = new Font(_menu.Font, FontStyle.Bold),
+            Font = BoldFont,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(0, 2, 0, 2),
         };
@@ -126,12 +140,15 @@ public sealed class TrayApp : ApplicationContext
                 ShortcutKeyDisplayString = _settings.DeviceHotkeys.GetValueOrDefault(device.Id, ""),
             };
             if (device.IsDefault)
-                item.Font = new Font(item.Font, FontStyle.Bold);
+                item.Font = BoldFont;
             var id = device.Id;
             item.Click += (_, _) => Switch(id, kind);
             _menu.Items.Add(item);
         }
     }
+
+    // One shared bold font instead of a new GDI font for every menu item on every open.
+    private Font BoldFont => _boldFont ??= new Font(_menu.Font, FontStyle.Bold);
 
     private void Switch(string deviceId, DeviceKind kind)
     {
@@ -291,7 +308,11 @@ public sealed class TrayApp : ApplicationContext
 
         var text = $"🔊 {Describe(DeviceKind.Output)}\n🎤 {Describe(DeviceKind.Input)}";
         // NotifyIcon.Text is limited to 127 characters.
-        _tray.Text = text.Length > 127 ? text.Substring(0, 126) + "…" : text;
+        if (text.Length > 127)
+            text = text.Substring(0, 126) + "…";
+        // Setting Text always re-sends the icon to the shell; skip it when nothing changed.
+        if (text != _tooltip)
+            _tray.Text = _tooltip = text;
     }
 
     protected override void ExitThreadCore()
@@ -301,6 +322,7 @@ public sealed class TrayApp : ApplicationContext
         _hotkeys.Dispose();
         _refreshTimer.Dispose();
         _menu.Dispose();
+        _boldFont?.Dispose();
         _uiThread.Dispose();
         base.ExitThreadCore();
     }

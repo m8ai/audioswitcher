@@ -18,6 +18,8 @@ public sealed class AudioDeviceService : IDisposable
 {
     private readonly IMMDeviceEnumerator _enumerator;
     private readonly NotificationClient _notifications;
+    private readonly IReadOnlyList<AudioDevice>?[] _cache = new IReadOnlyList<AudioDevice>?[2];
+    private int _cacheVersion;
     private bool _disposed;
 
     /// <summary>Raised (on a COM thread) whenever devices or defaults change.</summary>
@@ -30,7 +32,35 @@ public sealed class AudioDeviceService : IDisposable
         _enumerator.RegisterEndpointNotificationCallback(_notifications);
     }
 
+    /// <summary>
+    /// The active devices of one kind. The list is cached and re-read only after Windows
+    /// reports a change, so menus, tooltips and hotkeys don't query the audio stack each time.
+    /// </summary>
     public IReadOnlyList<AudioDevice> GetDevices(DeviceKind kind)
+    {
+        var version = Volatile.Read(ref _cacheVersion);
+        var cached = _cache[(int)kind];
+        if (cached is not null)
+            return cached;
+
+        var devices = ReadDevices(kind);
+        // Keep the result only if no change notification arrived while reading.
+        // Store first, then re-check: Invalidate() bumps the version before clearing.
+        _cache[(int)kind] = devices;
+        if (Volatile.Read(ref _cacheVersion) != version)
+            _cache[(int)kind] = null;
+        return devices;
+    }
+
+    /// <summary>Forgets the cached device lists. Safe to call from any thread.</summary>
+    public void Invalidate()
+    {
+        Interlocked.Increment(ref _cacheVersion);
+        _cache[0] = null;
+        _cache[1] = null;
+    }
+
+    private IReadOnlyList<AudioDevice> ReadDevices(DeviceKind kind)
     {
         var flow = ToFlow(kind);
         var defaultId = GetDefaultId(flow, ERole.Multimedia);
@@ -83,6 +113,8 @@ public sealed class AudioDeviceService : IDisposable
         finally
         {
             Marshal.ReleaseComObject(policy);
+            // Windows reports the change asynchronously; don't serve the old default meanwhile.
+            Invalidate();
         }
     }
 
@@ -139,7 +171,11 @@ public sealed class AudioDeviceService : IDisposable
             Marshal.ThrowExceptionForHR(hr);
     }
 
-    private void RaiseChanged() => DevicesChanged?.Invoke(this, EventArgs.Empty);
+    private void RaiseChanged()
+    {
+        Invalidate();
+        DevicesChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public void Dispose()
     {
@@ -166,11 +202,7 @@ public sealed class AudioDeviceService : IDisposable
         public void OnDeviceStateChanged(string deviceId, uint newState) => _owner.RaiseChanged();
         public void OnDeviceAdded(string deviceId) => _owner.RaiseChanged();
         public void OnDeviceRemoved(string deviceId) => _owner.RaiseChanged();
-        public void OnDefaultDeviceChanged(EDataFlow flow, ERole role, string? defaultDeviceId)
-        {
-            if (role == ERole.Multimedia)
-                _owner.RaiseChanged();
-        }
+        public void OnDefaultDeviceChanged(EDataFlow flow, ERole role, string? defaultDeviceId) => _owner.RaiseChanged();
 
         public void OnPropertyValueChanged(string deviceId, PropertyKey key)
         {

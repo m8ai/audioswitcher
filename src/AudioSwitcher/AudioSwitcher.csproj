@@ -22,6 +22,8 @@
     <!-- Also run on later .NET versions (12, 13, …) once 11 is gone. -->
     <RollForward>Major</RollForward>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- A tray app makes little garbage: no background GC thread needed, smaller footprint. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
