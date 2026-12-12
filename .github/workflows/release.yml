@@ -1,0 +1,63 @@
+name: Release
+
+# Creates a GitHub release with AudioSwitcher.exe attached. Two ways to start it:
+#  - push a tag such as v2.1.0, or
+#  - Actions tab → "Release" → "Run workflow" and enter a version (the tag is created for you).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 2.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Determine version
+        id: version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $v = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_VERSION } else { $env:GITHUB_REF_NAME }
+          $v = $v.Trim().TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 2.1.0, got '$v'" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Publish
+        run: dotnet publish src/AudioSwitcher/AudioSwitcher.csproj -c Release -o dist -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash dist/AudioSwitcher.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  AudioSwitcher.exe" | Out-File -Encoding ascii -NoNewline dist/AudioSwitcher.exe.sha256
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $notes = @"
+          **Download:** ``AudioSwitcher.exe`` below. It needs the [.NET Desktop Runtime 11](https://dotnet.microsoft.com/download/dotnet/11.0) (or newer) on Windows 10/11 x64.
+          Windows SmartScreen may warn because the file is not signed: "More info" → "Run anyway".
+          "@
+          gh release create "v$env:VERSION" dist/AudioSwitcher.exe dist/AudioSwitcher.exe.sha256 `
+            --title "AudioSwitcher $env:VERSION" --notes $notes --generate-notes --target $env:GITHUB_SHA

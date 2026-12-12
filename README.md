@@ -3,6 +3,11 @@
 Kleines Tray-Programm, um das Standard-Audiogerät von Windows mit einem Klick oder per Hotkey zu wechseln –
 für Lautsprecher, Kopfhörer und Mikrofone.
 
+## Download
+
+**[AudioSwitcher.exe – neueste Version](https://github.com/m8ai/audioswitcher/releases/latest/download/AudioSwitcher.exe)**
+(alle Versionen unter [Releases](https://github.com/m8ai/audioswitcher/releases))
+
 ## Funktionen
 
 - **Tray-Menü** (Links- oder Rechtsklick): alle Ausgabe- und Eingabegeräte, das aktive ist markiert; ein Klick wechselt.
@@ -51,3 +56,10 @@ auf Windows und hängt sie als Artefakt `AudioSwitcher-win-x64` an.
 C# / WinForms auf .NET 11, keine externen Pakete. Gerätelisten und Benachrichtigungen kommen aus der Core-Audio-API
 (`IMMDeviceEnumerator`), das Umschalten läuft über `IPolicyConfig` – dieselbe (undokumentierte) Schnittstelle,
 die auch die Windows-Soundsteuerung verwendet.
+
+## Neue Version veröffentlichen
+
+Auf GitHub unter **Actions → Release → Run workflow** eine Versionsnummer eingeben (z. B. `2.1.0`).
+Der Workflow baut die `.exe` auf Windows, legt den Tag `v2.1.0` an und erstellt das Release mit
+`AudioSwitcher.exe` und einer SHA-256-Prüfsumme. Alternativ einen Tag `v2.1.0` pushen.
+
