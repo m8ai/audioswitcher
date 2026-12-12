@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 
 namespace AudioSwitcher.UI;
@@ -16,6 +17,7 @@ public sealed class HotkeyBox : TextBox
         UpdateText();
     }
 
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Hotkey Hotkey
     {
         get => _hotkey;

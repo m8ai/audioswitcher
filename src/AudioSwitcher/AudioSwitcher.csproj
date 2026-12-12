@@ -1,36 +1,37 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Targets .NET Framework 4.8, which ships with every Windows 10 (1903+) and Windows 11.
-    Nothing has to be installed and the exe stays tiny.
+    Framework-dependent build for .NET 11: the exe stays small, but the PC needs the
+    ".NET Desktop Runtime" 11 (or newer). Without it, Windows offers the download on start.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net48</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>AudioSwitcher</AssemblyName>
     <RootNamespace>AudioSwitcher</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>2.0.0</Version>
     <Product>AudioSwitcher</Product>
     <Description>Switch Windows audio output and input devices from the tray or with hotkeys.</Description>
-    <PlatformTarget>AnyCPU</PlatformTarget>
-    <Prefer32Bit>false</Prefer32Bit>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <!-- Also run on later .NET versions (12, 13, …) once 11 is gone. -->
+    <RollForward>Major</RollForward>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
     <DebugType>none</DebugType>
-    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="System.Runtime.Serialization" />
     <EmbeddedResource Include="app.ico" LogicalName="AudioSwitcher.app.ico" />
   </ItemGroup>
 

@@ -24,8 +24,7 @@ internal static class Program
         if (!isFirst)
             return 0;
 
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
+        ApplicationConfiguration.Initialize();
         using var audio = new AudioDeviceService();
         Application.Run(new TrayApp(audio));
         return 0;
