@@ -31,14 +31,15 @@ Einstellungen liegen in `%APPDATA%\AudioSwitcher\settings.json`.
 
 ## Voraussetzungen
 
-Windows 10 oder 11 (x64). Die Release-`.exe` bringt .NET mit, es muss nichts installiert werden.
+Windows 10 oder 11. Die App nutzt das .NET Framework 4.8, das bei Windows schon dabei ist:
+Es muss nichts installiert werden, und die `.exe` ist nur gut 100 KB groß.
 
 ## Bauen
 
-Mit dem .NET 8 SDK (unter Windows, oder unter Linux/macOS dank `EnableWindowsTargeting`):
+Mit einem .NET SDK ab Version 8 (unter Windows, oder unter Linux/macOS dank `EnableWindowsTargeting`):
 
 ```
-dotnet publish src/AudioSwitcher/AudioSwitcher.csproj -c Release -o dist
+dotnet build src/AudioSwitcher/AudioSwitcher.csproj -c Release -o dist
 ```
 
 Ergebnis: `dist/AudioSwitcher.exe` (eine einzelne Datei). GitHub Actions baut dieselbe Datei bei jedem Push
@@ -46,6 +47,6 @@ auf Windows und hängt sie als Artefakt `AudioSwitcher-win-x64` an.
 
 ## Technik
 
-C# / WinForms, keine externen Pakete. Gerätelisten und Benachrichtigungen kommen aus der Core-Audio-API
+C# / WinForms auf .NET Framework 4.8, keine externen Pakete. Gerätelisten und Benachrichtigungen kommen aus der Core-Audio-API
 (`IMMDeviceEnumerator`), das Umschalten läuft über `IPolicyConfig` – dieselbe (undokumentierte) Schnittstelle,
 die auch die Windows-Soundsteuerung verwendet.

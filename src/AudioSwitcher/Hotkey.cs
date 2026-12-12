@@ -33,7 +33,7 @@ public readonly record struct Hotkey(bool Ctrl, bool Alt, bool Shift, bool Win, 
 
         bool ctrl = false, alt = false, shift = false, win = false;
         var key = Keys.None;
-        foreach (var raw in text.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var raw in text!.Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()))
         {
             switch (raw.ToLowerInvariant())
             {

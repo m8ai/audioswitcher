@@ -51,7 +51,7 @@ public sealed class TrayApp : ApplicationContext
         _audio.DevicesChanged += (_, _) =>
         {
             if (_uiThread.IsHandleCreated)
-                _uiThread.BeginInvoke(() => { _refreshTimer.Stop(); _refreshTimer.Start(); });
+                _uiThread.BeginInvoke(new Action(() => { _refreshTimer.Stop(); _refreshTimer.Start(); }));
         };
 
         RegisterHotkeys(showErrors: true);
@@ -200,10 +200,10 @@ public sealed class TrayApp : ApplicationContext
 
         Add(_settings.CycleOutputHotkey, () => Cycle(DeviceKind.Output));
         Add(_settings.CycleInputHotkey, () => Cycle(DeviceKind.Input));
-        foreach (var (deviceId, hotkey) in _settings.DeviceHotkeys)
+        foreach (var entry in _settings.DeviceHotkeys)
         {
-            var id = deviceId;
-            Add(hotkey, () => SwitchToSpecific(id));
+            var id = entry.Key;
+            Add(entry.Value, () => SwitchToSpecific(id));
         }
 
         if (showErrors && failed.Count > 0)
@@ -291,7 +291,7 @@ public sealed class TrayApp : ApplicationContext
 
         var text = $"🔊 {Describe(DeviceKind.Output)}\n🎤 {Describe(DeviceKind.Input)}";
         // NotifyIcon.Text is limited to 127 characters.
-        _tray.Text = text.Length > 127 ? text[..126] + "…" : text;
+        _tray.Text = text.Length > 127 ? text.Substring(0, 126) + "…" : text;
     }
 
     protected override void ExitThreadCore()

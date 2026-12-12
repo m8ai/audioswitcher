@@ -205,7 +205,7 @@ public sealed class SettingsForm : Form
                 if (string.IsNullOrEmpty(text))
                     _settings.CustomNames.Remove(device.Id);
                 else
-                    _settings.CustomNames[device.Id] = text;
+                    _settings.CustomNames[device.Id] = text!;
                 break;
         }
     }

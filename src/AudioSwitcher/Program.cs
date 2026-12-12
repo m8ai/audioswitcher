@@ -5,14 +5,14 @@ namespace AudioSwitcher;
 
 internal static class Program
 {
-    private const string Usage = """
-        AudioSwitcher – switch the Windows default audio device.
-
-          AudioSwitcher.exe                    start in the tray
-          AudioSwitcher.exe --list             list output and input devices
-          AudioSwitcher.exe --set "<name>"     make a device the default (name part or device id)
-          AudioSwitcher.exe --next [--input]   switch to the next output (or input) device
-        """;
+    private const string Usage =
+        "AudioSwitcher – switch the Windows default audio device.\n" +
+        "\n" +
+        "  AudioSwitcher.exe                    start in the tray\n" +
+        "  AudioSwitcher.exe --list             list output and input devices\n" +
+        "  AudioSwitcher.exe --set \"<name>\"     make a device the default (name part or device id)\n" +
+        "  AudioSwitcher.exe --next [--input]   switch to the next output (or input) device\n" +
+        "";
 
     [STAThread]
     private static int Main(string[] args)
@@ -24,7 +24,8 @@ internal static class Program
         if (!isFirst)
             return 0;
 
-        ApplicationConfiguration.Initialize();
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         using var audio = new AudioDeviceService();
         Application.Run(new TrayApp(audio));
         return 0;
@@ -56,8 +57,8 @@ internal static class Program
                     var all = audio.GetDevices(DeviceKind.Output).Concat(audio.GetDevices(DeviceKind.Input)).ToList();
                     var match = all.FirstOrDefault(d => d.Id.Equals(query, StringComparison.OrdinalIgnoreCase))
                                 ?? all.FirstOrDefault(d => d.Name.Equals(query, StringComparison.CurrentCultureIgnoreCase))
-                                ?? all.FirstOrDefault(d => d.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                                ?? all.FirstOrDefault(d => settings.DisplayName(d).Contains(query, StringComparison.CurrentCultureIgnoreCase));
+                                ?? all.FirstOrDefault(d => d.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                                ?? all.FirstOrDefault(d => settings.DisplayName(d).IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0);
                     if (match is null)
                     {
                         Console.Error.WriteLine($"No device matches \"{query}\".");
